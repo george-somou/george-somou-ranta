@@ -1,8 +1,3 @@
-/**
- * Configuration globale de l'application (Supabase & WhatsApp)
- * Remplacez les valeurs ci-dessous par vos propres clés Supabase.
- * Si les clés restent par défaut, l'application bascule automatiquement en mode fallback local (js/data.js).
- */
 const CONFIG = {
   // URL de votre projet Supabase (ex: "https://dheejnkedmnmucovusee.supabase.co")
   SUPABASE_URL: "https://dheejnkedmnmucovusee.supabase.co",
@@ -22,6 +17,5 @@ const CONFIG = {
     facebook: "https://www.facebook.com/george.somou.9",
     whatsapp: "https://wa.me/224628392678",
     github: "https://github.com/george-somou",
-    linkedin: "https://linkedin.com/in/"
   }
 };
