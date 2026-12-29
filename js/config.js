@@ -1,5 +1,5 @@
 const CONFIG = {
-  // URL de votre projet Supabase (ex: "https://dheejnkedmnmucovusee.supabase.co")
+  // URL de votre projet Supabase
   SUPABASE_URL: "https://dheejnkedmnmucovusee.supabase.co",
 
   // Clé publique anonyme (anon key) de votre projet Supabase
@@ -17,5 +17,6 @@ const CONFIG = {
     facebook: "https://www.facebook.com/george.somou.9",
     whatsapp: "https://wa.me/224628392678",
     github: "https://github.com/george-somou",
+    linkedin: ""
   }
 };
