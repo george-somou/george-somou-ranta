@@ -1,6 +1,6 @@
 /**
  * Données de démonstration (Mode Fallback Local)
- * Utilisées automatiquement lorsque Supabase n'est pas encore configuré.
+ * Utilisées automatiquement lorsque Supabase n'est pas encore configuré ou inaccessible.
  */
 const FALLBACK_DATA = {
   products: [
@@ -10,7 +10,7 @@ const FALLBACK_DATA = {
       category: "Matériel",
       price: 6500000,
       description: "Intel Core i5, 16 Go RAM, 512 Go SSD NVMe. Idéal pour développeurs et entreprises.",
-      image_url: "",
+      image_url: "assets/services/ventematerielinformatique.jpg",
       created_at: new Date().toISOString()
     },
     {
@@ -19,7 +19,7 @@ const FALLBACK_DATA = {
       category: "Digital",
       price: 2500000,
       description: "Mise en place de tests Selenium, JMeter et Postman pour sécuriser vos applications web.",
-      image_url: "",
+      image_url: "assets/services/developpementweb.jpg",
       created_at: new Date().toISOString()
     },
     {
@@ -28,7 +28,7 @@ const FALLBACK_DATA = {
       category: "Promo Entreprise",
       price: 1200000,
       description: "Mettez en avant vos produits ou services directement sur la vitrine et le réseau de George SOMOU.",
-      image_url: "",
+      image_url: "assets/services/promotion.jpg",
       created_at: new Date().toISOString()
     },
     {
@@ -37,7 +37,7 @@ const FALLBACK_DATA = {
       category: "Digital",
       price: 3500000,
       description: "Déploiement complet d'infrastructure Linux Ubuntu avec centralisation des logs ELK Stack.",
-      image_url: "",
+      image_url: "assets/services/adminlinux.jpg",
       created_at: new Date().toISOString()
     }
   ],
@@ -75,11 +75,9 @@ const FALLBACK_DATA = {
       title: "Nèmèya — Plateforme de Livraison",
       category: "Application",
       description: "Commandez vos repas et faites-vous livrer rapidement à Conakry grâce à l'écosystème Nèmèya.",
-      image_url: "",
+      image_url: "assets/services/promotion.jpg",
       links: [
-        { label: "App Client", url: "https://example.com/client" },
-        { label: "App Livreur", url: "https://example.com/livreur" },
-        { label: "Portail Restaurant", url: "https://example.com/restaurant" }
+        { label: "WhatsApp", url: "https://wa.me/224628392678" }
       ],
       created_at: new Date().toISOString()
     },
@@ -90,7 +88,7 @@ const FALLBACK_DATA = {
       description: "Installation, entretien et dépannage rapide de climatiseurs et chambres froides pour entreprises.",
       image_url: "",
       links: [
-        { label: "WhatsApp", url: "https://wa.me/224620000000" }
+        { label: "WhatsApp", url: "https://wa.me/224628392678" }
       ],
       created_at: new Date().toISOString()
     }
