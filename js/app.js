@@ -36,11 +36,21 @@ function escapeHTML(str) {
   return div.innerHTML;
 }
 
+function isSafeHttpUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 // ============================================================================
 // INITIALISATION AU CHARGEMENT
 // ============================================================================
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("currentYear").textContent = new Date().getFullYear();
+  const yearEl = document.getElementById("currentYear");
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
 
   initNavigation();
   initSocialLinks();
@@ -61,13 +71,15 @@ function initNavigation() {
   const menuToggle = document.getElementById("menuToggle");
   const navLinks = document.getElementById("navLinks");
 
-  menuToggle.addEventListener("click", () => {
-    navLinks.classList.toggle("active");
-  });
+  if (menuToggle && navLinks) {
+    menuToggle.addEventListener("click", () => {
+      navLinks.classList.toggle("active");
+    });
 
-  navLinks.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => navLinks.classList.remove("active"));
-  });
+    navLinks.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => navLinks.classList.remove("active"));
+    });
+  }
 
   // Pré-remplir le formulaire de contact pour une demande de promo
   const promoBtn = document.getElementById("requestPromoBtn");
@@ -83,34 +95,38 @@ function initNavigation() {
 }
 
 function initSocialLinks() {
-  if (!CONFIG || !CONFIG.SOCIAL_LINKS) return;
-  document.getElementById("linkYoutube").href = CONFIG.SOCIAL_LINKS.youtube;
-  document.getElementById("linkFacebook").href = CONFIG.SOCIAL_LINKS.facebook;
-  document.getElementById("linkWhatsapp").href = CONFIG.SOCIAL_LINKS.whatsapp;
-  document.getElementById("linkGithub").href = CONFIG.SOCIAL_LINKS.github;
-  document.getElementById("linkLinkedin").href = CONFIG.SOCIAL_LINKS.linkedin;
+  if (typeof CONFIG === "undefined" || !CONFIG.SOCIAL_LINKS) return;
+  const setLink = (id, url) => {
+    const el = document.getElementById(id);
+    if (el && url && isSafeHttpUrl(url)) {
+      el.href = url;
+    }
+  };
+  setLink("linkYoutube", CONFIG.SOCIAL_LINKS.youtube);
+  setLink("linkFacebook", CONFIG.SOCIAL_LINKS.facebook);
+  setLink("linkWhatsapp", CONFIG.SOCIAL_LINKS.whatsapp);
+  setLink("linkGithub", CONFIG.SOCIAL_LINKS.github);
+  setLink("linkLinkedin", CONFIG.SOCIAL_LINKS.linkedin);
 }
 
 // ============================================================================
 // BOUTIQUE : CHARGEMENT & AFFICHAGE
 // ============================================================================
 async function loadProducts() {
-  const grid = document.getElementById("productsGrid");
-
   if (supabaseClient) {
     const { data, error } = await supabaseClient
       .from("products")
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!error && data) {
+    if (!error && Array.isArray(data)) {
       allProducts = data;
     } else {
       console.warn("Erreur Supabase products, bascule fallback :", error);
-      allProducts = [...FALLBACK_DATA.products];
+      allProducts = [...(FALLBACK_DATA.products || [])];
     }
   } else {
-    allProducts = [...FALLBACK_DATA.products];
+    allProducts = [...(FALLBACK_DATA.products || [])];
   }
 
   renderProducts();
@@ -131,6 +147,8 @@ function initShopFilters() {
 
 function renderProducts() {
   const grid = document.getElementById("productsGrid");
+  if (!grid) return;
+
   const filtered =
     currentFilter === "Tous"
       ? allProducts
@@ -143,7 +161,8 @@ function renderProducts() {
 
   grid.innerHTML = filtered
     .map((p) => {
-      const mediaHTML = p.image_url
+      const safeImg = p.image_url && (isSafeHttpUrl(p.image_url) || p.image_url.startsWith("assets/"));
+      const mediaHTML = safeImg
         ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.title)}" loading="lazy">`
         : `<div class="product-placeholder">
              <span>${escapeHTML(p.category)}</span>
@@ -154,7 +173,7 @@ function renderProducts() {
         <article class="product-card">
           <div class="product-media">
             ${mediaHTML}
-            <button class="add-cart-icon" onclick="addToCart('${p.id}')" title="Ajouter au panier" aria-label="Ajouter au panier">
+            <button class="add-cart-icon" onclick="addToCart('${escapeHTML(String(p.id))}')" title="Ajouter au panier" aria-label="Ajouter au panier">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="9" cy="21" r="1"></circle>
                 <circle cx="20" cy="21" r="1"></circle>
@@ -168,7 +187,7 @@ function renderProducts() {
             <p class="product-desc">${escapeHTML(p.description)}</p>
             <div class="product-footer">
               <span class="product-price">${formatGNF(p.price)}</span>
-              <button class="btn btn-green" onclick="addToCart('${p.id}')">Acheter</button>
+              <button class="btn btn-green" onclick="addToCart('${escapeHTML(String(p.id))}')">Acheter</button>
             </div>
           </div>
         </article>
@@ -185,57 +204,62 @@ function initCart() {
   const overlay = document.getElementById("cartOverlay");
 
   const openDrawer = () => {
-    drawer.classList.add("active");
-    overlay.classList.add("active");
+    if (drawer) drawer.classList.add("active");
+    if (overlay) overlay.classList.add("active");
   };
   const closeDrawer = () => {
-    drawer.classList.remove("active");
-    overlay.classList.remove("active");
+    if (drawer) drawer.classList.remove("active");
+    if (overlay) overlay.classList.remove("active");
   };
 
-  document.getElementById("openCartBtn").addEventListener("click", openDrawer);
-  document.getElementById("closeCartBtn").addEventListener("click", closeDrawer);
-  overlay.addEventListener("click", closeDrawer);
+  const openBtn = document.getElementById("openCartBtn");
+  const closeBtn = document.getElementById("closeCartBtn");
+  if (openBtn) openBtn.addEventListener("click", openDrawer);
+  if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+  if (overlay) overlay.addEventListener("click", closeDrawer);
 
-  document.getElementById("checkoutBtn").addEventListener("click", () => {
-    closeDrawer();
-    document.getElementById("orderSuccessBox").classList.add("hidden");
-    document.getElementById("checkoutForm").classList.remove("hidden");
-    document.getElementById("checkoutModal").classList.add("active");
-  });
+  const checkoutBtn = document.getElementById("checkoutBtn");
+  if (checkoutBtn) {
+    checkoutBtn.addEventListener("click", () => {
+      closeDrawer();
+      document.getElementById("orderSuccessBox")?.classList.add("hidden");
+      document.getElementById("checkoutForm")?.classList.remove("hidden");
+      document.getElementById("checkoutModal")?.classList.add("active");
+    });
+  }
 
   renderCart();
 }
 
 window.addToCart = function (productId) {
-  const product = allProducts.find((p) => p.id === productId);
+  const product = allProducts.find((p) => String(p.id) === String(productId));
   if (!product) return;
 
-  const existing = cart.find((item) => item.id === productId);
+  const existing = cart.find((item) => String(item.id) === String(productId));
   if (existing) {
     existing.qty += 1;
   } else {
     cart.push({
       id: product.id,
       title: product.title,
-      price: product.price,
+      price: Number(product.price) || 0,
       qty: 1
     });
   }
 
   saveCart();
   renderCart();
-  document.getElementById("cartDrawer").classList.add("active");
-  document.getElementById("cartOverlay").classList.add("active");
+  document.getElementById("cartDrawer")?.classList.add("active");
+  document.getElementById("cartOverlay")?.classList.add("active");
 };
 
 window.updateCartQty = function (productId, delta) {
-  const item = cart.find((i) => i.id === productId);
+  const item = cart.find((i) => String(i.id) === String(productId));
   if (!item) return;
 
   item.qty += delta;
   if (item.qty <= 0) {
-    cart = cart.filter((i) => i.id !== productId);
+    cart = cart.filter((i) => String(i.id) !== String(productId));
   }
   saveCart();
   renderCart();
@@ -254,10 +278,11 @@ function renderCart() {
   const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
   const totalAmount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 
-  countEl.textContent = totalQty;
-  totalEl.textContent = formatGNF(totalAmount);
-  checkoutBtn.disabled = cart.length === 0;
+  if (countEl) countEl.textContent = totalQty;
+  if (totalEl) totalEl.textContent = formatGNF(totalAmount);
+  if (checkoutBtn) checkoutBtn.disabled = cart.length === 0;
 
+  if (!container) return;
   if (cart.length === 0) {
     container.innerHTML = `<p style="text-align:center;color:#64748B;margin-top:40px;">Votre panier est vide.</p>`;
     return;
@@ -272,9 +297,9 @@ function renderCart() {
           <span>${formatGNF(item.price)}</span>
         </div>
         <div class="cart-qty">
-          <button onclick="updateCartQty('${item.id}', -1)">-</button>
+          <button onclick="updateCartQty('${escapeHTML(String(item.id))}', -1)">-</button>
           <span>${item.qty}</span>
-          <button onclick="updateCartQty('${item.id}', 1)">+</button>
+          <button onclick="updateCartQty('${escapeHTML(String(item.id))}', 1)">+</button>
         </div>
       </div>
     `
@@ -287,11 +312,14 @@ function renderCart() {
 // ============================================================================
 function initCheckout() {
   const modal = document.getElementById("checkoutModal");
-  document.getElementById("closeCheckoutBtn").addEventListener("click", () => {
-    modal.classList.remove("active");
-  });
+  const closeBtn = document.getElementById("closeCheckoutBtn");
+  if (closeBtn && modal) {
+    closeBtn.addEventListener("click", () => modal.classList.remove("active"));
+  }
 
   const form = document.getElementById("checkoutForm");
+  if (!form) return;
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
@@ -300,9 +328,8 @@ function initCheckout() {
     const paymentMethod = document.getElementById("paymentMethod").value;
     const totalAmount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 
-    // Enregistrement dans Supabase si configuré
     if (supabaseClient) {
-      await supabaseClient.from("orders").insert([
+      const { error } = await supabaseClient.from("orders").insert([
         {
           customer_name: customerName,
           customer_phone: customerPhone,
@@ -311,9 +338,11 @@ function initCheckout() {
           total_amount: totalAmount
         }
       ]);
+      if (error) {
+        console.warn("Erreur enregistrement commande Supabase :", error);
+      }
     }
 
-    // Instructions selon le mode de paiement
     const instructionsMap = {
       "ChapChap Pay": "Effectuez le paiement via ChapChap Pay puis envoyez la capture sur WhatsApp.",
       "Orange Money (Compte Marchand)": "Composez *144# pour payer sur notre Compte Marchand Orange Money, puis confirmez sur WhatsApp.",
@@ -322,10 +351,11 @@ function initCheckout() {
       "Paiement à la livraison": "Vous réglerez en espèces ou par mobile money à la réception de votre commande à Conakry."
     };
 
-    document.getElementById("paymentInstructions").textContent =
-      instructionsMap[paymentMethod] || "Merci pour votre commande !";
+    const instrEl = document.getElementById("paymentInstructions");
+    if (instrEl) {
+      instrEl.textContent = instructionsMap[paymentMethod] || "Merci pour votre commande !";
+    }
 
-    // Génération du message WhatsApp
     const itemsText = cart
       .map((i) => `- ${i.title} x${i.qty} (${formatGNF(i.price * i.qty)})`)
       .join("\n");
@@ -334,13 +364,14 @@ function initCheckout() {
       `Bonjour George SOMOU (RANTA),\nNouvelle commande :\n${itemsText}\n\nTotal : ${formatGNF(totalAmount)}\nClient : ${customerName}\nTél : ${customerPhone}\nPaiement : ${paymentMethod}`
     );
 
-    document.getElementById("whatsappOrderLink").href =
-      `https://wa.me/${CONFIG.WHATSAPP_NUMBER}?text=${waText}`;
+    const waLink = document.getElementById("whatsappOrderLink");
+    if (waLink) {
+      waLink.href = `https://wa.me/${CONFIG.WHATSAPP_NUMBER}?text=${waText}`;
+    }
 
     form.classList.add("hidden");
-    document.getElementById("orderSuccessBox").classList.remove("hidden");
+    document.getElementById("orderSuccessBox")?.classList.remove("hidden");
 
-    // Vider le panier
     cart = [];
     saveCart();
     renderCart();
@@ -357,7 +388,7 @@ async function loadPromotions() {
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!error && data && data.length > 0) {
+    if (!error && Array.isArray(data) && data.length > 0) {
       allPromotions = data;
     } else {
       if (error) console.warn("Erreur Supabase promotions, bascule fallback :", error);
@@ -404,7 +435,8 @@ function renderPromotions() {
 
   grid.innerHTML = filtered
     .map((p) => {
-      const mediaHTML = p.image_url
+      const safeImg = p.image_url && (isSafeHttpUrl(p.image_url) || p.image_url.startsWith("assets/"));
+      const mediaHTML = safeImg
         ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.title)}" loading="lazy">`
         : `<div class="product-placeholder">
              <span>${escapeHTML(p.category)}</span>
@@ -424,7 +456,7 @@ function renderPromotions() {
 
       const links = Array.isArray(p.links) ? p.links : [];
       const linksHTML = links
-        .filter((l) => l && l.label && l.url)
+        .filter((l) => l && l.label && l.url && isSafeHttpUrl(l.url))
         .map(
           (l) =>
             `<a href="${escapeHTML(l.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-green">${escapeHTML(l.label)}</a>`
@@ -460,13 +492,13 @@ async function loadFriends() {
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!error && data) {
+    if (!error && Array.isArray(data)) {
       allFriends = data;
     } else {
-      allFriends = [...FALLBACK_DATA.friends_cv];
+      allFriends = [...(FALLBACK_DATA.friends_cv || [])];
     }
   } else {
-    allFriends = [...FALLBACK_DATA.friends_cv];
+    allFriends = [...(FALLBACK_DATA.friends_cv || [])];
   }
 
   renderFriends();
@@ -474,6 +506,8 @@ async function loadFriends() {
 
 function renderFriends() {
   const grid = document.getElementById("friendsGrid");
+  if (!grid) return;
+
   if (allFriends.length === 0) {
     grid.innerHTML = `<div class="loading-state">Aucun profil disponible pour le moment.</div>`;
     return;
@@ -481,23 +515,30 @@ function renderFriends() {
 
   grid.innerHTML = allFriends
     .map((f) => {
-      const initials = f.name
+      const initials = (f.name || "")
         .split(" ")
+        .filter(Boolean)
         .map((n) => n[0])
         .join("")
         .substring(0, 2)
         .toUpperCase();
 
-      const avatarHTML = f.photo_url
+      const safePhoto = f.photo_url && (isSafeHttpUrl(f.photo_url) || f.photo_url.startsWith("assets/"));
+      const avatarHTML = safePhoto
         ? `<img src="${escapeHTML(f.photo_url)}" alt="${escapeHTML(f.name)}" class="friend-avatar">`
-        : `<div class="friend-avatar">${initials}</div>`;
+        : `<div class="friend-avatar">${escapeHTML(initials)}</div>`;
+
+      const safeCv = f.cv_url && (isSafeHttpUrl(f.cv_url) || f.cv_url.startsWith("assets/"));
+      const cvButtonHTML = safeCv
+        ? `<a href="${escapeHTML(f.cv_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-green">Voir le CV</a>`
+        : `<span class="btn btn-green" style="opacity:0.5;pointer-events:none;">CV indisponible</span>`;
 
       return `
         <article class="friend-card">
           ${avatarHTML}
           <h3>${escapeHTML(f.name)}</h3>
           <p class="friend-role">${escapeHTML(f.role)}</p>
-          <a href="${escapeHTML(f.cv_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-green">Voir le CV</a>
+          ${cvButtonHTML}
         </article>
       `;
     })
@@ -510,6 +551,7 @@ function renderFriends() {
 function initContactForm() {
   const form = document.getElementById("contactForm");
   const feedback = document.getElementById("contactFeedback");
+  if (!form) return;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -523,12 +565,13 @@ function initContactForm() {
         .insert([{ name, email, message }]);
 
       if (error) {
-        feedback.textContent = "Erreur lors de l'envoi : " + error.message;
-        feedback.classList.add("error");
+        if (feedback) {
+          feedback.textContent = "Erreur lors de l'envoi : " + error.message;
+          feedback.classList.add("error");
+        }
         return;
       }
 
-      // Notification par email via FormSubmit (non bloquante)
       fetch("https://formsubmit.co/ajax/georgesomou@gmail.com", {
         method: "POST",
         headers: {
@@ -546,8 +589,10 @@ function initContactForm() {
       });
     }
 
-    feedback.classList.remove("error");
-    feedback.textContent = "Message envoyé avec succès ! George vous répondra rapidement.";
+    if (feedback) {
+      feedback.classList.remove("error");
+      feedback.textContent = "Message envoyé avec succès ! George vous répondra rapidement.";
+    }
     form.reset();
   });
 }
@@ -563,7 +608,7 @@ function initAdmin() {
   ];
 
   openBtns.forEach((btn) => {
-    if (btn) {
+    if (btn && modal) {
       btn.addEventListener("click", () => {
         modal.classList.add("active");
         const dashboard = document.getElementById("adminDashboardView");
@@ -574,17 +619,16 @@ function initAdmin() {
     }
   });
 
-  document.getElementById("closeAdminBtn").addEventListener("click", () => {
-    modal.classList.remove("active");
+  document.getElementById("closeAdminBtn")?.addEventListener("click", () => {
+    modal?.classList.remove("active");
   });
 
-  // Gestion des onglets Admin
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
-      document.getElementById(btn.dataset.tab).classList.add("active");
+      document.getElementById(btn.dataset.tab)?.classList.add("active");
 
       if (btn.dataset.tab === "tabMessages") {
         renderAdminMessages();
@@ -594,44 +638,36 @@ function initAdmin() {
     });
   });
 
-  // Connexion Supabase
   const loginForm = document.getElementById("adminLoginForm");
   const loginError = document.getElementById("adminLoginError");
 
-  loginForm.addEventListener("submit", async (e) => {
+  loginForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    loginError.textContent = "";
+    if (loginError) loginError.textContent = "";
 
     if (!supabaseClient) {
-      loginError.textContent =
-        "Supabase n'est pas encore configuré dans js/config.js.";
+      if (loginError) loginError.textContent = "Supabase n'est pas encore configuré dans js/config.js.";
       return;
     }
 
     const email = document.getElementById("adminEmail").value.trim();
     const password = document.getElementById("adminPassword").value;
 
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email,
-      password
-    });
-
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) {
-      loginError.textContent = "Identifiants invalides : " + error.message;
+      if (loginError) loginError.textContent = "Identifiants invalides : " + error.message;
       return;
     }
 
     showAdminDashboard(data.user);
   });
 
-  // Déconnexion
-  document.getElementById("adminLogoutBtn").addEventListener("click", async () => {
+  document.getElementById("adminLogoutBtn")?.addEventListener("click", async () => {
     if (supabaseClient) await supabaseClient.auth.signOut();
-    document.getElementById("adminDashboardView").classList.add("hidden");
-    document.getElementById("adminLoginView").classList.remove("hidden");
+    document.getElementById("adminDashboardView")?.classList.add("hidden");
+    document.getElementById("adminLoginView")?.classList.remove("hidden");
   });
 
-  // Vérifier session existante
   if (supabaseClient) {
     supabaseClient.auth.getSession().then(({ data }) => {
       if (data.session && data.session.user) {
@@ -641,11 +677,13 @@ function initAdmin() {
   }
 
   // Ajout d'un produit + Upload image
-  document.getElementById("addProductForm").addEventListener("submit", async (e) => {
+  document.getElementById("addProductForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const feedback = document.getElementById("prodFeedback");
-    feedback.textContent = "Publication en cours...";
-    feedback.classList.remove("error");
+    if (feedback) {
+      feedback.textContent = "Publication en cours...";
+      feedback.classList.remove("error");
+    }
 
     const title = document.getElementById("prodTitle").value.trim();
     const category = document.getElementById("prodCategory").value;
@@ -654,62 +692,70 @@ function initAdmin() {
     const fileInput = document.getElementById("prodImage");
 
     let imageUrl = "";
-    if (fileInput.files.length > 0) {
-      imageUrl = await uploadFileToStorage(fileInput.files[0], "products");
+    try {
+      if (fileInput && fileInput.files.length > 0) {
+        imageUrl = await uploadFileToStorage(fileInput.files[0], "products");
+      }
+
+      const { error } = await supabaseClient.from("products").insert([
+        { title, category, price, description, image_url: imageUrl }
+      ]);
+
+      if (error) throw error;
+
+      if (feedback) feedback.textContent = "Article publié avec succès !";
+      e.target.reset();
+      await loadProducts();
+      renderAdminProducts();
+    } catch (err) {
+      if (feedback) {
+        feedback.textContent = "Erreur : " + (err.message || err);
+        feedback.classList.add("error");
+      }
     }
-
-    const { error } = await supabaseClient.from("products").insert([
-      { title, category, price, description, image_url: imageUrl }
-    ]);
-
-    if (error) {
-      feedback.textContent = "Erreur : " + error.message;
-      feedback.classList.add("error");
-      return;
-    }
-
-    feedback.textContent = "Article publié avec succès !";
-    e.target.reset();
-    await loadProducts();
-    renderAdminProducts();
   });
 
   // Ajout d'un CV d'ami + Upload fichier
-  document.getElementById("addFriendForm").addEventListener("submit", async (e) => {
+  document.getElementById("addFriendForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const feedback = document.getElementById("friendFeedback");
-    feedback.textContent = "Enregistrement en cours...";
-    feedback.classList.remove("error");
+    if (feedback) {
+      feedback.textContent = "Enregistrement en cours...";
+      feedback.classList.remove("error");
+    }
 
     const name = document.getElementById("friendName").value.trim();
     const role = document.getElementById("friendRole").value.trim();
-    const photoFile = document.getElementById("friendPhoto").files[0];
-    const cvFile = document.getElementById("friendCv").files[0];
+    const photoFile = document.getElementById("friendPhoto")?.files[0];
+    const cvFile = document.getElementById("friendCv")?.files[0];
 
-    let photoUrl = "";
-    if (photoFile) {
-      photoUrl = await uploadFileToStorage(photoFile, "friends");
+    try {
+      let photoUrl = "";
+      if (photoFile) {
+        photoUrl = await uploadFileToStorage(photoFile, "friends");
+      }
+
+      let cvUrl = "";
+      if (cvFile) {
+        cvUrl = await uploadFileToStorage(cvFile, "friends-cv");
+      }
+
+      const { error } = await supabaseClient.from("friends_cv").insert([
+        { name, role, photo_url: photoUrl, cv_url: cvUrl }
+      ]);
+
+      if (error) throw error;
+
+      if (feedback) feedback.textContent = "CV ajouté avec succès !";
+      e.target.reset();
+      await loadFriends();
+      renderAdminFriends();
+    } catch (err) {
+      if (feedback) {
+        feedback.textContent = "Erreur : " + (err.message || err);
+        feedback.classList.add("error");
+      }
     }
-
-    let cvUrl = "";
-    if (cvFile) {
-      cvUrl = await uploadFileToStorage(cvFile, "friends-cv");
-    }
-
-    const { error } = await supabaseClient.from("friends_cv").insert([
-      { name, role, photo_url: photoUrl, cv_url: cvUrl }
-    ]);
-
-    if (error) {
-      feedback.textContent = "Erreur : " + error.message;
-      feedback.classList.add("error");
-      return;
-    }
-
-    feedback.textContent = "CV ajouté avec succès !";
-    e.target.reset();
-    await loadFriends();
-    renderAdminFriends();
   });
 
   // Constructeur multi-liens pour Promotions
@@ -717,6 +763,7 @@ function initAdmin() {
   const addLinkBtn = document.getElementById("addPromoLinkBtn");
 
   function addPromoLinkRow(labelVal = "", urlVal = "") {
+    if (!linksContainer) return;
     const row = document.createElement("div");
     row.className = "promo-link-row";
     row.innerHTML = `
@@ -757,8 +804,10 @@ function initAdmin() {
     addPromoForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const feedback = document.getElementById("promoFeedback");
-      feedback.textContent = "Publication en cours...";
-      feedback.classList.remove("error");
+      if (feedback) {
+        feedback.textContent = "Publication en cours...";
+        feedback.classList.remove("error");
+      }
 
       const title = document.getElementById("promoTitle").value.trim();
       const category = document.getElementById("promoCategory").value;
@@ -768,50 +817,77 @@ function initAdmin() {
       const expiresAt = expiresVal ? new Date(expiresVal).toISOString() : null;
 
       const links = [];
-      linksContainer.querySelectorAll(".promo-link-row").forEach((row) => {
+      linksContainer?.querySelectorAll(".promo-link-row").forEach((row) => {
         const label = row.querySelector(".promo-link-label").value.trim();
         const url = row.querySelector(".promo-link-url").value.trim();
-        if (label && url) {
+        if (label && url && isSafeHttpUrl(url)) {
           links.push({ label, url });
         }
       });
 
-      let imageUrl = "";
-      if (fileInput.files.length > 0) {
-        imageUrl = await uploadFileToStorage(fileInput.files[0], "promotions");
+      try {
+        let imageUrl = "";
+        if (fileInput && fileInput.files.length > 0) {
+          imageUrl = await uploadFileToStorage(fileInput.files[0], "promotions");
+        }
+
+        const { error } = await supabaseClient.from("promotions").insert([
+          { title, category, description, image_url: imageUrl, links, expires_at: expiresAt }
+        ]);
+
+        if (error) throw error;
+
+        if (feedback) feedback.textContent = "Promotion publiée avec succès !";
+        e.target.reset();
+        if (linksContainer) {
+          linksContainer.innerHTML = "";
+          addPromoLinkRow();
+        }
+        await loadPromotions();
+        renderAdminPromotions();
+      } catch (err) {
+        if (feedback) {
+          feedback.textContent = "Erreur : " + (err.message || err);
+          feedback.classList.add("error");
+        }
       }
-
-      const { error } = await supabaseClient.from("promotions").insert([
-        { title, category, description, image_url: imageUrl, links, expires_at: expiresAt }
-      ]);
-
-      if (error) {
-        feedback.textContent = "Erreur : " + error.message;
-        feedback.classList.add("error");
-        return;
-      }
-
-      feedback.textContent = "Promotion publiée avec succès !";
-      e.target.reset();
-      linksContainer.innerHTML = "";
-      addPromoLinkRow();
-      await loadPromotions();
-      renderAdminPromotions();
     });
   }
 }
 
 async function uploadFileToStorage(file, folder) {
-  const ext = file.name.split(".").pop();
-  const fileName = `${folder}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+  const MAX_BYTES = 5 * 1024 * 1024; // 5 Mo
+  const allowedByFolder = {
+    products: ["image/jpeg", "image/png", "image/webp"],
+    promotions: ["image/jpeg", "image/png", "image/webp"],
+    friends: ["image/jpeg", "image/png", "image/webp"],
+    "friends-cv": ["application/pdf"]
+  };
+  const allowedTypes = allowedByFolder[folder] || ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Format de fichier non autorisé (JPG/PNG/WebP ou PDF pour les CV).");
+  }
+  if (file.size > MAX_BYTES) {
+    throw new Error("Fichier trop volumineux (maximum 5 Mo).");
+  }
+
+  const extMap = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "application/pdf": "pdf"
+  };
+  const ext = extMap[file.type] || "bin";
+  const fileName = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   const { error } = await supabaseClient.storage
     .from(CONFIG.STORAGE_BUCKET)
-    .upload(fileName, file);
+    .upload(fileName, file, { contentType: file.type, upsert: false });
 
   if (error) {
     console.error("Erreur upload Storage :", error);
-    return "";
+    throw error;
   }
 
   const { data } = supabaseClient.storage
@@ -822,9 +898,10 @@ async function uploadFileToStorage(file, folder) {
 }
 
 async function showAdminDashboard(user) {
-  document.getElementById("adminLoginView").classList.add("hidden");
-  document.getElementById("adminDashboardView").classList.remove("hidden");
-  document.getElementById("adminUserEmail").textContent = user.email;
+  document.getElementById("adminLoginView")?.classList.add("hidden");
+  document.getElementById("adminDashboardView")?.classList.remove("hidden");
+  const emailEl = document.getElementById("adminUserEmail");
+  if (emailEl) emailEl.textContent = user.email;
 
   renderAdminProducts();
   renderAdminPromotions();
@@ -835,6 +912,7 @@ async function showAdminDashboard(user) {
 
 function renderAdminProducts() {
   const list = document.getElementById("adminProductsList");
+  if (!list) return;
   list.innerHTML = allProducts
     .map(
       (p) => `
@@ -842,7 +920,7 @@ function renderAdminProducts() {
         <div>
           <strong>${escapeHTML(p.title)}</strong> (${escapeHTML(p.category)}) — ${formatGNF(p.price)}
         </div>
-        <button class="btn-danger-sm" onclick="deleteProduct('${p.id}')">Supprimer</button>
+        <button class="btn-danger-sm" onclick="deleteProduct('${escapeHTML(String(p.id))}')">Supprimer</button>
       </div>
     `
     )
@@ -851,18 +929,28 @@ function renderAdminProducts() {
 
 window.deleteProduct = async function (id) {
   if (!supabaseClient) return;
-  await supabaseClient.from("products").delete().eq("id", id);
+  const { error } = await supabaseClient.from("products").delete().eq("id", id);
+  if (error) {
+    console.error("Erreur suppression produit :", error);
+    return;
+  }
   await loadProducts();
   renderAdminProducts();
 };
 
 async function renderAdminOrders() {
   const list = document.getElementById("adminOrdersList");
-  if (!supabaseClient) return;
-  const { data } = await supabaseClient
+  if (!list || !supabaseClient) return;
+
+  const { data, error } = await supabaseClient
     .from("orders")
     .select("*")
     .order("created_at", { ascending: false });
+
+  if (error) {
+    list.innerHTML = `<p class="form-feedback error">Erreur commandes : ${escapeHTML(error.message)}</p>`;
+    return;
+  }
 
   if (!data || data.length === 0) {
     list.innerHTML = `<p>Aucune commande pour le moment.</p>`;
@@ -885,6 +973,8 @@ async function renderAdminOrders() {
 
 async function renderAdminMessages() {
   const list = document.getElementById("adminMessagesList");
+  if (!list) return;
+
   if (!supabaseClient) {
     list.innerHTML = `<p class="form-feedback error">Supabase n'est pas configuré.</p>`;
     return;
@@ -928,6 +1018,7 @@ async function renderAdminMessages() {
 
 function renderAdminFriends() {
   const list = document.getElementById("adminFriendsList");
+  if (!list) return;
   list.innerHTML = allFriends
     .map(
       (f) => `
@@ -935,7 +1026,7 @@ function renderAdminFriends() {
         <div>
           <strong>${escapeHTML(f.name)}</strong> — ${escapeHTML(f.role)}
         </div>
-        <button class="btn-danger-sm" onclick="deleteFriend('${f.id}')">Supprimer</button>
+        <button class="btn-danger-sm" onclick="deleteFriend('${escapeHTML(String(f.id))}')">Supprimer</button>
       </div>
     `
     )
@@ -944,7 +1035,11 @@ function renderAdminFriends() {
 
 window.deleteFriend = async function (id) {
   if (!supabaseClient) return;
-  await supabaseClient.from("friends_cv").delete().eq("id", id);
+  const { error } = await supabaseClient.from("friends_cv").delete().eq("id", id);
+  if (error) {
+    console.error("Erreur suppression ami :", error);
+    return;
+  }
   await loadFriends();
   renderAdminFriends();
 };
@@ -952,6 +1047,7 @@ window.deleteFriend = async function (id) {
 function renderAdminPromotions() {
   const list = document.getElementById("adminPromotionsList");
   if (!list) return;
+
   if (allPromotions.length === 0) {
     list.innerHTML = `<p>Aucune promotion pour le moment.</p>`;
     return;
@@ -963,47 +1059,39 @@ function renderAdminPromotions() {
   list.innerHTML = allPromotions
     .map((p) => {
       let statusLabel = "Active";
-      let statusClass = "active";
+      let statusClass = "status-active";
 
       if (p.expires_at) {
-        const diffMs = new Date(p.expires_at).getTime() - nowMs;
-        if (diffMs <= 0) {
+        const expMs = new Date(p.expires_at).getTime();
+        if (expMs <= nowMs) {
           statusLabel = "Expirée";
-          statusClass = "expired";
-        } else if (diffMs <= fortyEightHoursMs) {
+          statusClass = "status-expired";
+        } else if (expMs - nowMs <= fortyEightHoursMs) {
           statusLabel = "Expire bientôt";
-          statusClass = "soon";
+          statusClass = "status-soon";
         }
       }
 
       return `
-      <div class="admin-item">
-        <div>
-          <strong>${escapeHTML(p.title)}</strong> (${escapeHTML(p.category)})
-          <span class="status-badge ${statusClass}">${statusLabel}</span>
-          <small> • ${Array.isArray(p.links) ? p.links.length : 0} lien(s)</small>
+        <div class="admin-item">
+          <div>
+            <strong>${escapeHTML(p.title)}</strong> (${escapeHTML(p.category)}) —
+            <span class="${statusClass}">${escapeHTML(statusLabel)}</span>
+          </div>
+          <button class="btn-danger-sm" onclick="deletePromotion('${escapeHTML(String(p.id))}')">Supprimer</button>
         </div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn-outline-sm" onclick="renewPromotion('${p.id}')">Renouveler</button>
-          <button class="btn-danger-sm" onclick="deletePromotion('${p.id}')">Supprimer</button>
-        </div>
-      </div>
-    `;
+      `;
     })
     .join("");
 }
 
-window.renewPromotion = async function (id) {
-  if (!supabaseClient) return;
-  const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  await supabaseClient.from("promotions").update({ expires_at: newExpiry }).eq("id", id);
-  await loadPromotions();
-  renderAdminPromotions();
-};
-
 window.deletePromotion = async function (id) {
   if (!supabaseClient) return;
-  await supabaseClient.from("promotions").delete().eq("id", id);
+  const { error } = await supabaseClient.from("promotions").delete().eq("id", id);
+  if (error) {
+    console.error("Erreur suppression promotion :", error);
+    return;
+  }
   await loadPromotions();
   renderAdminPromotions();
 };
